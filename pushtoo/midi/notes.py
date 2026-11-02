@@ -9,7 +9,7 @@ from collections import defaultdict
 from collections.abc import Hashable, Iterable
 
 NOTE_ON, NOTE_OFF, CONTROL_CHANGE = 0x90, 0x80, 0xB0
-CC_RESET_ALL_CONTROLLERS, CC_ALL_NOTES_OFF = 121, 123
+CC_SUSTAIN, CC_RESET_ALL_CONTROLLERS, CC_ALL_NOTES_OFF = 64, 121, 123
 
 Message = list[int]
 Routed = tuple[str, Message]

@@ -251,3 +251,41 @@ def test_repeats_roll_fresh_velocities_each_step(env):
             hits.setdefault(round(at, 4), []).append(m[2])
     steps = list(hits.values())
     assert len(steps) >= 3 and len({tuple(s) for s in steps}) > 1
+
+
+def test_sustain_pedal_follows_the_layout_and_shows(env):
+    app, sent = env()
+    layout = app.play.layout
+    app.sustain_pedal(True)
+    assert sent[-1] == [0xB0 | layout.channel, 64, 127]
+    assert "Sustain" in status_parts(app.view()["panel"])
+    count = len(sent)
+    app.sustain_pedal(True)  # a repeat sends nothing more
+    assert len(sent) == count
+    app.sustain_pedal(False)
+    assert sent[-1] == [0xB0 | layout.channel, 64, 0]
+    assert "Sustain" not in status_parts(app.view()["panel"])
+
+
+def test_inverted_pedal_and_panic(env):
+    app, sent = env()
+    app.button_pressed(c.BUTTON_SETUP)
+    open_page(app, "Pedal")
+    assert app.view()["panel"]["pedal_down"] is None
+    app.sustain_pedal(False)  # an inverted pedal pressed reads up
+    assert app.view()["panel"]["pedal_down"] is False
+    app.button_pressed("Upper Row 2")  # Inverted
+    assert app.device.pedal == "Inverted"
+    assert sent[-1][1:] == [64, 127]  # flipping polarity under the foot applies at once
+    app.button_pressed(c.BUTTON_SHIFT)
+    app.button_pressed(c.BUTTON_STOP)
+    app.button_released(c.BUTTON_SHIFT)
+    assert not app.router.sustaining() and app.pedal_down() is None
+    app.sustain_pedal(True)  # Inverted: raw down is up, nothing to release
+    assert not app.router.sustaining()
+
+
+def test_pedal_polarity_is_validated_on_restore():
+    fallback = DeviceSettings()
+    assert DeviceSettings.restore({"pedal": "Inverted"}, fallback).pedal == "Inverted"
+    assert DeviceSettings.restore({"pedal": "Sideways"}, fallback).pedal == "Normal"

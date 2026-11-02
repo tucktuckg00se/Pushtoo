@@ -114,3 +114,18 @@ def test_short_port_name_drops_repeated_client_name():
 
     assert short_port_name("USB MIDI:USB MIDI MIDI 1") == "USB MIDI MIDI 1"
     assert short_port_name(OUT_PORT) == OUT_PORT
+
+
+def test_sustain_releases_where_it_was_pressed():
+    router, virtual, opened, _ = make_router()
+    usb = "USB MIDI:USB MIDI MIDI 1"
+    router.sustain(True, OUT_PORT, 2)
+    assert virtual.sent == [[0xB2, 64, 127]] and router.sustaining()
+    router.sustain(False)  # the layout may have moved to another output meanwhile
+    assert virtual.sent[-1] == [0xB2, 64, 0] and not router.sustaining()
+    assert usb not in opened
+    router.sustain(True, usb, 0)
+    router.panic()  # Reset All Controllers lifts it on the synth
+    sent = len(opened[usb].sent)
+    router.sustain(False)
+    assert len(opened[usb].sent) == sent  # nothing left to release

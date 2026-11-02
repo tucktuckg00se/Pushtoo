@@ -42,6 +42,7 @@ Hold **Shift** at any time and the screen lists what Shift does in the current m
 | **Octave** up / down | Keyboard and chords: shift an octave. Drums: move the pads 32 notes (two banks). A button goes dark when it can't go further |
 | **Accent** | Every note at full velocity (in the chord grid and on Velocity pages: the page's Max) |
 | Touch strip | Pitch bend or mod wheel, set on the Strip page; in the chord grid it can [strum]({{ site.baseurl }}{% link chord-grid.md %}#style-press-or-strum) |
+| Sustain pedal (foot-switch jack) | Sustain (CC 64) to the pads' output and channel; polarity on [Setup › Pedal]({{ site.baseurl }}{% link setup.md %}#pedal) |
 | Side buttons (Chord layout) | Pick the [voicing]({{ site.baseurl }}{% link chord-grid.md %}#voicings); the bottom one is Latch |
 
 ## Rhythm and tempo

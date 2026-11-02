@@ -1,4 +1,4 @@
-"""Setup mode (the Setup button): pad feel, aftertouch, brightness and clock.
+"""Setup mode (the Setup button): pad feel, aftertouch, brightness, clock and pedal.
 
 Pads keep playing the current layout, so every change can be felt as it's made, and
 the screen shows where each hit landed on the velocity curve.
@@ -9,7 +9,14 @@ from collections.abc import Callable
 from pushtoo.midi.router import MidiRouter
 from pushtoo.modes.base import Mode
 from pushtoo.modes.play import PlayMode
-from pushtoo.setup import AFTERTOUCH_MODES, LIMITS, RESPONSES, DeviceSettings, velocity_table
+from pushtoo.setup import (
+    AFTERTOUCH_MODES,
+    LIMITS,
+    PEDAL_POLARITIES,
+    RESPONSES,
+    DeviceSettings,
+    velocity_table,
+)
 from pushtoo.standby import SCENES
 from pushtoo.ui.controls import Control, Option, Page
 
@@ -23,11 +30,13 @@ class SetupMode(Mode):
         play: PlayMode,
         settings: DeviceSettings,
         on_change: Callable[[], None],
+        pedal_down: Callable[[], bool | None] = lambda: None,
     ) -> None:
         super().__init__(router)
         self.play = play
         self.settings = settings
         self._on_change = on_change
+        self._pedal_down = pedal_down
         self.last_velocity: int | None = None
         self.last_pressure = 0
         s = settings
@@ -70,6 +79,7 @@ class SetupMode(Mode):
                     ),
                 ],
             ),
+            Page("Pedal", options=[self._choice("pedal", p) for p in PEDAL_POLARITIES]),
         ]
 
     # Controls that write straight into the settings
@@ -157,4 +167,5 @@ class SetupMode(Mode):
             "aftertouch": self.settings.aftertouch,
             "clock": self.play.tempo_text() or f"Leading at {clock.tempo:.0f} BPM",
             "following": clock.following,
+            "pedal_down": self._pedal_down(),
         }

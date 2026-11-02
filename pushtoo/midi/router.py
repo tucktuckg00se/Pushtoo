@@ -11,7 +11,7 @@ import threading
 from collections.abc import Callable
 from typing import Protocol
 
-from pushtoo.midi.notes import NOTE_ON, Message, Routed, SoundingNotes, panic_messages
+from pushtoo.midi.notes import CC_SUSTAIN, NOTE_ON, Message, Routed, SoundingNotes, panic_messages
 from pushtoo.midi.virtual import NO_TAG, Sequencer
 
 CLIENT_NAME = "Pushtoo"
@@ -85,6 +85,7 @@ class MidiRouter:
         self._destinations = [OUT_PORT]
         self._missing_logged: set[str] = set()
         self.notes = SoundingNotes()
+        self._sustained: set[tuple[str, int]] = set()  # where sustain-on went
         self._lock = threading.Lock()
 
     # Destinations
@@ -184,6 +185,21 @@ class MidiRouter:
         with self._lock:
             self._send([(destination, [CONTROL_CHANGE | channel, control, value])])
 
+    def sustain(self, on: bool, destination: str = OUT_PORT, channel: int = 0) -> None:
+        """The pedal (CC 64). Like a note-off, its release goes wherever the press
+        went, even if the layout or output changed while it was down."""
+        with self._lock:
+            if on:
+                self._sustained.add((destination, channel))
+                self._send([(destination, [CONTROL_CHANGE | channel, CC_SUSTAIN, 127])])
+                return
+            held, self._sustained = sorted(self._sustained), set()
+            self._send([(d, [CONTROL_CHANGE | ch, CC_SUSTAIN, 0]) for d, ch in held])
+
+    def sustaining(self) -> bool:
+        with self._lock:
+            return bool(self._sustained)
+
     def pitch_bend(self, destination: str, channel: int, value: int) -> None:
         """value is -8192..8191, as push2-python reports the touch strip."""
         raw = max(0, min(16383, value + 8192))
@@ -207,6 +223,7 @@ class MidiRouter:
     def panic(self) -> None:
         self.cancel()  # nothing queued may play after Panic
         with self._lock:
+            self._sustained.clear()  # Reset All Controllers lifts sustain too
             self._send(panic_messages(self.notes, list(self._outputs)))
 
     def notes_on(self, destination: str, channel: int) -> set[int]:

@@ -104,6 +104,7 @@ class App:
         self.peek: int | str | None = None
         self._toast = ("", 0.0)
         self._lost_push = False
+        self._pedal_raw: bool | None = None  # as the jack reads, before polarity; None: unknown
         self.standby: Standby | None = None
         self._last_input = time.monotonic()
 
@@ -152,7 +153,9 @@ class App:
         # from the profile's old velocity curve; after that, what Setup saved wins.
         first_run = DeviceSettings(dynamics=CURVE_DYNAMICS[self.profile.play.velocity_curve])
         self.device = DeviceSettings.restore(self.state.setup, first_run)
-        self.setup = SetupMode(self.router, self.play, self.device, self._setup_changed)
+        self.setup = SetupMode(
+            self.router, self.play, self.device, self._setup_changed, pedal_down=self.pedal_down
+        )
         self.modes: dict[str, Mode] = {
             "play": self.play,
             "knobs": self.knobs,
@@ -253,6 +256,7 @@ class App:
         """A Setup change: the hardware follows on refresh, and it's saved soon after."""
         if not self.device.follow_clock:
             self.play.clock.following = False
+        self._apply_pedal()  # the polarity may have flipped under a resting pedal
 
     @locked
     def _profile_changed(self, result: Profile | ProfileError) -> None:
@@ -273,6 +277,7 @@ class App:
             self.refresh()
             return
         self.router.panic()
+        self._pedal_raw = None
         self._apply_profile(profile)
         self._restore_state()
         if self.mode is self.browse:
@@ -311,6 +316,32 @@ class App:
         if self._input():
             self.refresh()
         self.play.touchstrip(value)
+
+    @locked
+    def sustain_pedal(self, down: bool) -> None:
+        """The foot-switch jack: CC 64 to wherever the pads play, as a keyboard's pedal."""
+        self._input(wake=False)  # a resting foot shouldn't end standby
+        self._pedal_raw = down
+        if self._apply_pedal():
+            self.refresh()
+
+    def pedal_down(self) -> bool | None:
+        """The pedal after Setup's polarity, or None before it has moved."""
+        if self._pedal_raw is None:
+            return None
+        return self._pedal_raw != (self.device.pedal == "Inverted")
+
+    def _apply_pedal(self) -> bool:
+        """Send sustain on or off if the pedal and what the synth has disagree."""
+        down = bool(self.pedal_down())
+        if down == self.router.sustaining():
+            return False
+        if down:
+            layout = self.play.layout  # the same place as the strip and channel pressure
+            self.router.sustain(True, layout.destination, layout.channel)
+        else:
+            self.router.sustain(False)  # back to wherever it went
+        return True
 
     @locked
     def button_pressed(self, name: str) -> None:
@@ -658,6 +689,8 @@ class App:
             # Extras sit on top of a core mode; say how to get back, next to the button.
             label = f"‹ {self._previous_mode.name.capitalize()}"
             view["lower"] = [*view["lower"][:7], {"label": label, "selected": False}]
+        if self.router.sustaining():
+            view["panel"]["sustain"] = True  # on Play's details line
         view["theme"] = dict(self.theme)
         view["toast"], view["toast_until"] = self._toast
         return view
@@ -698,6 +731,7 @@ class App:
     def panic(self) -> None:
         self.play.stop_generators()
         self.router.panic()
+        self._pedal_raw = None  # sustain is off now; it waits for the next press
 
     def pad_colors(self) -> list[list[str]]:
         if self.standby is not None:

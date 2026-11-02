@@ -1,4 +1,5 @@
-"""Device-wide settings from Setup mode: pad feel, aftertouch, brightness, clock.
+"""Device-wide settings from Setup mode: pad feel, aftertouch, brightness, clock,
+pedal.
 
 They belong to the Push and the person playing it, not to a profile, so they're saved
 once in the session state rather than per profile. Pure logic; PushController sends
@@ -12,6 +13,7 @@ from pushtoo.theme import DEFAULT_STANDBY, STANDBY_PALETTES
 
 RESPONSES = ("Regular", "Reduced", "Low")  # Push's own pad sensitivity (sysex 0x28)
 AFTERTOUCH_MODES = ("Poly", "Channel", "Off")
+PEDAL_POLARITIES = ("Normal", "Inverted")  # Inverted: for pedals that read down at rest
 # The old profile curves, as Dynamics values, for a first run before Setup is used.
 CURVE_DYNAMICS = {"Linear": 0, "Soft": -5, "Hard": 5}
 AFTERTOUCH_LOW, AFTERTOUCH_HIGH = 401, 2048  # Push's aftertouch pressure range
@@ -31,6 +33,7 @@ LIMITS: dict[str, tuple[int, int] | tuple[str, ...]] = {
     "standby_minutes": (0, 60),
     "standby_scene": SCENES,
     "standby_colors": tuple(STANDBY_PALETTES),
+    "pedal": PEDAL_POLARITIES,
 }
 
 
@@ -51,6 +54,7 @@ class DeviceSettings:
     standby_colors: str = DEFAULT_STANDBY  # a STANDBY_PALETTES name
     send_clock: bool = True  # MIDI clock on Pushtoo Out while leading
     follow_clock: bool = True  # follow clock arriving on Pushtoo In
+    pedal: str = PEDAL_POLARITIES[0]  # sustain pedal polarity
 
     def snapshot(self) -> dict:
         return asdict(self)

@@ -195,6 +195,8 @@ def status_parts(panel: dict) -> list[str]:
         parts.append("Random velocity")
     if panel["accent"]:
         parts.append("Accent")
+    if panel.get("sustain"):
+        parts.append("Sustain")
     if not panel["default_destination"]:
         parts.append(f"→ {panel['destination']}")  # otherwise a silent DAW is a mystery
     parts += [text for text in (panel.get("rhythm"), panel.get("tempo")) if text]
@@ -552,6 +554,16 @@ def _panel_setup(ctx, panel, x0, width, accent) -> None:
     elif page == "Clock":
         color = accent if panel["following"] else _c["text"]
         _text(ctx, _fit(ctx, panel["clock"], width - 32, VALUE), x0 + 16, 84, VALUE, color)
+    elif page == "Pedal":
+        down = panel.get("pedal_down")
+        if down is None:
+            _text(ctx, "Press the pedal", x0 + 16, 84, VALUE, _c["text"])
+            hint = "Reads backwards? Pick Inverted above"
+        else:
+            color = accent if down else _c["text"]
+            _text(ctx, "Down: sustain" if down else "Up", x0 + 16, 84, VALUE, color)
+            hint = "Up while pressed? Pick the other polarity above"
+        _text(ctx, _fit(ctx, hint, width - 32, BODY - 1), x0 + 16, 112, BODY - 1, _c["text_dim"])
 
 
 def _curve_graph(ctx, table, last, x, y, w, h, accent) -> None:
