@@ -134,6 +134,7 @@ def _controller() -> PushController:
     controller.theme = DEFAULT_THEME
     controller.standby_colors = "Play"
     controller._programmed_standby = "Play"
+    controller._extra_palette = {}
     controller._pad_colors = {}
     return controller
 
@@ -265,6 +266,30 @@ def test_sustain_pedal_follows_the_layout_and_shows(env):
     app.sustain_pedal(False)
     assert sent[-1] == [0xB0 | layout.channel, 64, 0]
     assert "Sustain" not in status_parts(app.view()["panel"])
+
+
+def test_sustain_pedal_in_chord_holds_the_bass_too(env):
+    app, sent = env()
+    app.play.select_layout(2)
+    chord_ch, bass_ch = app.play.layout.channel, app.play.chord.bass_channel
+    assert chord_ch != bass_ch
+    count = len(sent)
+    app.sustain_pedal(True)
+    assert sorted(sent[count:]) == sorted([[0xB0 | chord_ch, 64, 127], [0xB0 | bass_ch, 64, 127]])
+    count = len(sent)
+    app.sustain_pedal(False)
+    assert sorted(sent[count:]) == sorted([[0xB0 | chord_ch, 64, 0], [0xB0 | bass_ch, 64, 0]])
+    app.play.chord.bass_channel = chord_ch  # bass and chords sharing a channel: one CC
+    count = len(sent)
+    app.sustain_pedal(True)
+    assert sent[count:] == [[0xB0 | chord_ch, 64, 127]]
+
+
+def test_sustain_pedal_in_intersect_goes_to_its_output(env):
+    app, sent = env()
+    app.mode = app.intersect
+    app.sustain_pedal(True)
+    assert sent[-1] == [0xB0 | (app.intersect.settings.channel - 1), 64, 127]
 
 
 def test_inverted_pedal_and_panic(env):

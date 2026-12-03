@@ -179,6 +179,15 @@ class Rhythm(Strict):
     rate: Literal[RATE_NAMES] = "1/16"  # type: ignore[valid-type]
 
 
+class IntersectSettings(Strict):
+    """INTERSECT mode (Clip button): where its pads' notes go, and which instance to
+    prefer when several are running (its track name in the DAW)."""
+
+    channel: Channel = 1
+    output: str = OUT_PORT
+    track: str = ""
+
+
 class Profile(Strict):
     name: str = Field("Default", min_length=1, max_length=40)
     output: str = OUT_PORT  # where Knobs, Mix and Undo MIDI go
@@ -188,3 +197,4 @@ class Profile(Strict):
     mix: Mix = Field(default_factory=Mix)
     undo: Undo = Field(default_factory=Undo)
     rhythm: Rhythm = Field(default_factory=Rhythm)
+    intersect: IntersectSettings = Field(default_factory=IntersectSettings)

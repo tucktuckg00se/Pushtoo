@@ -41,6 +41,7 @@ Pushtoo is for *playing*. If you want deep control of a DAW from the Push (track
 - [Rhythm and clock]({{ site.baseurl }}{% link rhythm-and-clock.md %}): note repeat, the arpeggiator, tempo and MIDI clock
 - [Life]({{ site.baseurl }}{% link life.md %}): a Game of Life that plays your pads, and standby
 - [Knobs and Mix]({{ site.baseurl }}{% link knobs-and-mix.md %}): named CC knobs and fader pages
+- [INTERSECT]({{ site.baseurl }}{% link intersect.md %}): chop and play the INTERSECT sampler, Simpler-style
 
 ### Customize
 - [Setup]({{ site.baseurl }}{% link setup.md %}): pad feel, aftertouch, brightness, standby and clock

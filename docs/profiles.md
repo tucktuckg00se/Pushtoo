@@ -37,6 +37,9 @@ knobs:
         - {name: Detune, cc: 94, channel: 1, color: violet, bipolar: true}
 undo:
   redo: {keys: ctrl+y}       # for apps that use Ctrl+Y
+intersect:
+  channel: 1                 # INTERSECT mode's pads
+  track: Drums               # prefer the INTERSECT on this track
 ```
 
 Leave out any section to use the defaults. Knob colors are the theme's [knob colors]({{ site.baseurl }}{% link themes.md %}#color-names). Chord-grid settings (`sets`, `favorite_sets`, `voicing_buttons`) are described on the [Chord grid]({{ site.baseurl }}{% link chord-grid.md %}#your-own-sets) page.

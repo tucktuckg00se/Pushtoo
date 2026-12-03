@@ -732,15 +732,23 @@ def draw_view(ctx: cairo.Context, view: dict, now: float | None = None) -> None:
         _band_label(ctx, col, view["upper"][col], top=True, accent=accent)
         _band_label(ctx, col, view["lower"][col], top=False, accent=accent)
 
+    panel = view.get("panel")
     if view.get("overlay"):
         _overlay(ctx, view["overlay"], accent)
+    elif panel and panel.get("full") and panel["kind"] in PANELS:
+        # A full-width panel (INTERSECT's waveform) draws its encoders' values itself.
+        full = panel | {"controls": view["controls"], "touched": view.get("touched")}
+        ctx.save()
+        ctx.rectangle(0, BAND, WIDTH, HEIGHT - 2 * BAND)  # never over the button labels
+        ctx.clip()
+        PANELS[panel["kind"]](ctx, full, 0, WIDTH, accent)
+        ctx.restore()
     else:
         controls = view["controls"]
         used = [i for i, control in enumerate(controls) if control is not None]
         for col in used:
             _control(ctx, col, controls[col], accent, touched=col == view.get("touched"))
         x0 = (max(used) + 1) * COLUMN if used else 0
-        panel = view.get("panel")
         if panel and panel["kind"] in PANELS and x0 < WIDTH:
             rail = COLUMN if panel.get("rail") else 0  # the side buttons' column
             PANELS[panel["kind"]](ctx, panel, x0, WIDTH - x0 - rail, accent)
@@ -752,3 +760,9 @@ def draw_view(ctx: cairo.Context, view: dict, now: float | None = None) -> None:
 
     if view.get("toast") and view.get("toast_until", 0) > now:
         _toast(ctx, view["toast"])
+
+
+# INTERSECT mode's screens live with the mode; registered last, as they use the helpers above.
+from pushtoo.modes.intersect.screen import draw as _draw_intersect  # noqa: E402
+
+PANELS["intersect"] = _draw_intersect

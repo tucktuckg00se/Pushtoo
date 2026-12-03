@@ -19,6 +19,8 @@ from pushtoo.midi.router import IN_PORT, OUT_PORT, MidiRouter
 from pushtoo.modes.base import Mode, row_index
 from pushtoo.modes.browse import BrowseMode
 from pushtoo.modes.chord import SCENE_BUTTONS
+from pushtoo.modes.intersect.mode import OWN_BUTTONS as INTERSECT_BUTTONS
+from pushtoo.modes.intersect.mode import IntersectMode
 from pushtoo.modes.knobs import KnobsMode
 from pushtoo.modes.mix import MixMode
 from pushtoo.modes.play import PlayMode
@@ -56,7 +58,9 @@ MODE_BUTTONS = {
     c.BUTTON_NOTE: "play",
     c.BUTTON_DEVICE: "knobs",
     c.BUTTON_MIX: "mix",
+    c.BUTTON_CLIP: "intersect",
 }
+CORE_MODES = ("play", "knobs", "intersect")  # the modes extras return to
 BACK_BUTTON = "Lower Row 8"  # leaves Mix and Browse
 # Play's own buttons act on Play from any mode, since pads keep playing there.
 PLAY_BUTTONS = {
@@ -156,12 +160,20 @@ class App:
         self.setup = SetupMode(
             self.router, self.play, self.device, self._setup_changed, pedal_down=self.pedal_down
         )
+        self.intersect = IntersectMode(
+            self.router,
+            self.profile.intersect,
+            notify=self._intersect_changed,
+            shift=lambda: self.shift,
+            delete=lambda: self.delete,
+        )
         self.modes: dict[str, Mode] = {
             "play": self.play,
             "knobs": self.knobs,
             "mix": self.mix,
             "browse": self.browse,
             "setup": self.setup,
+            "intersect": self.intersect,
         }
         self.extras = (self.mix, self.browse, self.setup)  # modes on top of a core mode
         self.mode: Mode = self.play
@@ -186,6 +198,9 @@ class App:
                 target=self._run_rhythm, name="pushtoo-rhythm", daemon=True
             )
             self._rhythm_thread.start()
+            # Last: an INTERSECT that's already running answers at once, and its
+            # first refresh needs everything above.
+            self.intersect.start()
         self.profiles.watch(self._profile_changed)
         self.themes.watch(self._theme_changed)
         self.refresh()
@@ -235,20 +250,21 @@ class App:
         self.play.apply_settings(profile.play)
         self.knobs.apply_settings(profile.knobs, profile.output)
         self.mix.apply_settings(profile.mix, profile.output)
+        self.intersect.apply_settings(profile.intersect)
 
     def _restore_state(self) -> None:
         saved = self.state.for_profile(self.profile.name)
         for name, mode in self.modes.items():
             if isinstance(saved.get(name), dict):
                 mode.restore(saved[name])
-        if saved.get("mode") in ("play", "knobs", "mix"):
+        if saved.get("mode") in (*CORE_MODES, "mix"):
             self.mode = self.modes[saved["mode"]]
 
     @locked
     def _snapshot(self) -> tuple[str, str, dict, dict]:
         mode = self._previous_mode if self.mode in (self.browse, self.setup) else self.mode
         snapshot: dict = {"mode": mode.name}
-        for name in ("play", "knobs", "mix"):
+        for name in (*CORE_MODES, "mix"):
             snapshot[name] = self.modes[name].snapshot()
         return self.profiles.path.name, self.profile.name, snapshot, self.device.snapshot()
 
@@ -286,11 +302,26 @@ class App:
         self.saver.mark_dirty()
         self.refresh()
 
+    @locked
+    def _intersect_changed(self, kind: str) -> None:
+        """INTERSECT's state moved (client thread). Playheads and peaks only redraw the
+        screen; anything else refreshes the pads and buttons too."""
+        self.intersect.client_changed(kind)
+        if self.mode is not self.intersect:
+            return
+        if kind == "screen":
+            self.renderer.update(self.view())
+        else:
+            self.refresh()
+
     # PushListener. Pad handlers send MIDI first; refresh() runs after.
 
     @locked
     def pad_pressed(self, row: int, col: int, velocity: int) -> None:
         self._input()  # out of standby, and the pad still plays
+        if self.mode is self.intersect:  # Shift and Delete change what its pads do
+            self.shift_used |= self.shift
+            self.delete_used |= self.delete
         self.mode.pad_pressed(row, col, velocity)
         self.refresh()
 
@@ -337,11 +368,24 @@ class App:
         if down == self.router.sustaining():
             return False
         if down:
-            layout = self.play.layout  # the same place as the strip and channel pressure
-            self.router.sustain(True, layout.destination, layout.channel)
+            for destination, channel in self._sustain_targets():
+                self.router.sustain(True, destination, channel)
         else:
             self.router.sustain(False)  # back to wherever it went
         return True
+
+    def _sustain_targets(self) -> list[tuple[str, int]]:
+        """Where the pads play: the layout's output and channel, and in Chord its bass
+        channel too, as a keyboard's pedal holds the left hand with the right."""
+        if self.mode is self.intersect:
+            settings = self.intersect.settings
+            return [(settings.output, settings.channel - 1)]
+        layout = self.play.layout  # the same place as the strip and channel pressure
+        targets = [(layout.destination, layout.channel)]
+        bass = self.play.chord.bass_channel
+        if self.play.in_chord and bass != layout.channel:
+            targets.append((layout.destination, bass))
+        return targets
 
     @locked
     def button_pressed(self, name: str) -> None:
@@ -361,8 +405,13 @@ class App:
         elif name == c.BUTTON_TAP_TEMPO:
             if self.play.clock.tap(time.monotonic()):
                 self.toast(f"{self.play.clock.tempo:.0f} BPM")
+        elif name == c.BUTTON_UNDO and self.mode is self.intersect:
+            self.intersect.undo(redo=self.shift)
+            self.toast("Redo" if self.shift else "Undo")
         elif name == c.BUTTON_UNDO:
             self._undo(redo=self.shift)
+        elif self.mode is self.intersect and name in INTERSECT_BUTTONS:
+            self.intersect.button_pressed(name)
         elif name == BACK_BUTTON and self.mode in self.extras:
             self._switch(self._previous_mode)
         elif name in MODE_BUTTONS:
@@ -572,7 +621,7 @@ class App:
     def _switch(self, mode: Mode) -> None:
         if mode is self.mode:
             return
-        if self.mode in (self.play, self.knobs):
+        if self.mode in (self.play, self.knobs, self.intersect):
             self._previous_mode = self.mode  # extras return to the core mode below them
         self.mode = mode
         self.peek = None
@@ -661,6 +710,8 @@ class App:
         ]
         if isinstance(self.mode, KnobsMode):
             actions.insert(0, "Upper button: Learn Assist (sends that CC alone)")
+        if self.mode is self.intersect:
+            actions[2:2] = ["Pad: select a slice without playing it"]
         return actions
 
     def view(self) -> dict:
@@ -678,6 +729,9 @@ class App:
             view["overlay"] = {"title": "Layout", "lines": lines}
         elif self.shift and not self.shift_used:
             view["overlay"] = {"title": "Shift", "lines": self._shift_actions()}
+        elif self.delete and not self.delete_used and self.mode is self.intersect:
+            lines = ["Pad: delete that slice", "Touch a knob: back to the sample's value"]
+            view["overlay"] = {"title": "Delete", "lines": lines}
         elif self.delete and not self.delete_used and hasattr(self.mode, "reset"):
             lines = ["Touch a knob: reset it to its default"]
             view["overlay"] = {"title": "Delete", "lines": lines}
@@ -690,10 +744,22 @@ class App:
             label = f"‹ {self._previous_mode.name.capitalize()}"
             view["lower"] = [*view["lower"][:7], {"label": label, "selected": False}]
         if self.router.sustaining():
-            view["panel"]["sustain"] = True  # on Play's details line
+            self._show_sustain(view["panel"])
         view["theme"] = dict(self.theme)
+        if self.mode is self.intersect:
+            view["theme"] |= self.intersect.screen_theme()  # the plugin's own colours
         view["toast"], view["toast_until"] = self._toast
         return view
+
+    def _show_sustain(self, panel: dict) -> None:
+        """Held sustain is said where the mode keeps its state: Play's details line,
+        INTERSECT's status."""
+        if self.mode is self.intersect:
+            if panel.get("status_warning"):
+                return  # why a button did nothing comes first
+            panel["status"] = " · ".join(t for t in ("Sustain", panel.get("status")) if t)
+        else:
+            panel["sustain"] = True
 
     def button_colors(self) -> dict[str, str]:
         colors = self.mode.button_colors()
@@ -718,6 +784,8 @@ class App:
         if self.play.layout_held:
             for i, item in enumerate(self.play.layout_choices()):
                 colors[f"Upper Row {i + 1}"] = Mode.row_color(item)
+        if self.mode is self.intersect:
+            colors |= self.intersect.own_button_colors()
         return colors
 
     def lit_buttons(self) -> dict[str, str]:
@@ -753,11 +821,13 @@ class App:
         if self.standby is None:  # a standby step changes nothing worth saving
             self.saver.mark_dirty()
         if self.push is not None:
+            self.push.set_extra_palette(self.intersect.led_palette())
             self.push.set_pad_colors(self.pad_colors(), fade=self._pads_fade())
             self.push.set_button_colors(self.lit_buttons())
             self.push.apply_settings(self.play.hardware_settings() | hardware(self.device))
 
     def close(self) -> None:
+        self.intersect.close()
         self._rhythm_stop.set()
         self._rhythm_wake.set()
         if self._rhythm_thread is not None:

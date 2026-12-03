@@ -53,7 +53,7 @@ Whether Pushtoo sends [MIDI clock]({{ site.baseurl }}{% link rhythm-and-clock.md
 
 ## Pedal
 
-A sustain pedal in the Push's foot-switch jack sends **CC 64** (127 down, 0 up) to wherever the pads are playing: the current layout's output and channel. Your synth does the sustaining, as with a keyboard's pedal. Lifting the pedal sends to the same place the press went, even if you changed layout while it was down. While it's held, the details line says **Sustain**. **Shift + Stop** (Panic) lets go of it too.
+A sustain pedal in the Push's foot-switch jack sends **CC 64** (127 down, 0 up) to wherever the pads are playing: the current layout's output and channel (in the Chord layout, its bass channel too), or INTERSECT's in INTERSECT. Your synth does the sustaining, as with a keyboard's pedal. Lifting the pedal sends to the same place the press went, even if you changed layout while it was down. While it's held, the details line says **Sustain**. **Shift + Stop** (Panic) lets go of it too.
 
 Some pedals read backwards: down at rest. Press the pedal on this page and the screen shows **Down** or **Up**. If that's the wrong way round, pick **Inverted** above the display (**Normal** is the default).
 

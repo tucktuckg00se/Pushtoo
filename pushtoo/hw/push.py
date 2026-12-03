@@ -60,6 +60,7 @@ class PushController:
         self.theme: Theme = DEFAULT_THEME
         self.standby_colors = DEFAULT_STANDBY
         self._programmed_standby: str | None = None  # the standby palette on the Push
+        self._extra_palette: dict[str, tuple[int, tuple[int, int, int]]] = {}
         self._pad_colors: dict[tuple[int, int], str] = {}  # what each pad last showed
         self._settings: dict = {}
         self._applied: dict = {}
@@ -181,12 +182,24 @@ class PushController:
         self.apply_settings(self._settings)
 
     def _program_palette(self) -> None:
-        for name, (index, rgb) in led_palette(self.theme, self.standby_colors).items():
+        entries = led_palette(self.theme, self.standby_colors) | self._extra_palette
+        for name, (index, rgb) in entries.items():
             self.push.set_color_palette_entry(
                 index, name, rgb=list(rgb), bw=max(rgb), allow_overwrite=True
             )
         self.push.reapply_color_palette()
         self._programmed_standby = self.standby_colors
+
+    def set_extra_palette(self, entries: dict[str, tuple[int, tuple[int, int, int]]]) -> None:
+        """LED colours a mode brings along (INTERSECT's theme), in slots Pushtoo's own
+        palette leaves free. Programmed only when they change."""
+        if entries == self._extra_palette:
+            return
+        self._extra_palette = dict(entries)
+        if self.connected:
+            self._program_palette()
+            self.push.pads.reset_current_pads_state()
+            self._pad_colors.clear()
 
     def set_theme(self, theme: Theme) -> None:
         """New LED colors; the caller's next refresh re-sends every pad and button."""

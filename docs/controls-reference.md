@@ -20,6 +20,7 @@ Hold **Shift** at any time and the screen lists what Shift does in the current m
 | Control | What it does |
 | --- | --- |
 | **Note**, **Device** | Play and [Knobs]({{ site.baseurl }}{% link knobs-and-mix.md %}) modes |
+| **Clip** | [INTERSECT]({{ site.baseurl }}{% link intersect.md %}) mode |
 | **Mix** | [Mix mode]({{ site.baseurl }}{% link knobs-and-mix.md %}#mix-mode): faders, mute and solo. Mix again, or `‹`, goes back |
 | **Browse** | Profile list: encoder 1 picks, the top-left button loads. Browse again, or the `‹` button at the bottom right, goes back |
 | **Setup** | [Pad feel, aftertouch, brightness and clock]({{ site.baseurl }}{% link setup.md %}). Setup again, or `‹`, goes back |
@@ -42,7 +43,7 @@ Hold **Shift** at any time and the screen lists what Shift does in the current m
 | **Octave** up / down | Keyboard and chords: shift an octave. Drums: move the pads 32 notes (two banks). A button goes dark when it can't go further |
 | **Accent** | Every note at full velocity (in the chord grid and on Velocity pages: the page's Max) |
 | Touch strip | Pitch bend or mod wheel, set on the Strip page; in the chord grid it can [strum]({{ site.baseurl }}{% link chord-grid.md %}#style-press-or-strum) |
-| Sustain pedal (foot-switch jack) | Sustain (CC 64) to the pads' output and channel; polarity on [Setup › Pedal]({{ site.baseurl }}{% link setup.md %}#pedal) |
+| Sustain pedal (foot-switch jack) | Sustain (CC 64) to the pads' output and channel (in Chord, the bass channel too); polarity on [Setup › Pedal]({{ site.baseurl }}{% link setup.md %}#pedal) |
 | Side buttons (Chord layout) | Pick the [voicing]({{ site.baseurl }}{% link chord-grid.md %}#voicings); the bottom one is Latch |
 
 ## Rhythm and tempo
